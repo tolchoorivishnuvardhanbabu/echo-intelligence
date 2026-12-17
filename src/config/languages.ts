@@ -1,10 +1,10 @@
-import type { Language, LanguageCapability, LanguageFeature } from "@/types/api";
+import type { SttLanguage } from "@/types/api";
 
 /**
  * Central language configuration shared by Speech-to-Text and Text-to-Speech.
  *
- * Which languages are *available* always comes from the backend capability matrix
- * (GET /languages). This file only holds display metadata and ordering, so a language
+ * Which languages are *available* always comes from the backend
+ * (GET /stt/languages and GET /tts/languages). This file only holds display metadata and ordering, so a language
  * the selected models do not support is never offered as an option.
  */
 
@@ -70,32 +70,24 @@ function rank(code: string): number {
   return index === -1 ? INITIAL_LANGUAGE_CODES.length : index;
 }
 
-/** Turns the backend capability matrix into the list the UI uses, launch languages first. */
-export function normalizeLanguages(capabilities: LanguageCapability[]): Language[] {
+/** Orders a list the backend sent: launch languages first, then by name. Drops repeats. */
+export function sortLanguages<T extends { code: string; name: string }>(languages: T[]): T[] {
   const seen = new Set<string>();
-  const languages: Language[] = [];
-  for (const item of capabilities) {
-    if (!item || typeof item.code !== "string" || item.code === "" || seen.has(item.code)) continue;
-    seen.add(item.code);
-    const meta = metaFor(item.code);
-    const name = item.name || meta?.name || item.code.toUpperCase();
-    languages.push({
-      code: item.code,
-      name,
-      nativeName: item.native_name || meta?.nativeName || name,
-      stt: item.stt === true,
-      translate: item.translate === true,
-      tts: item.tts === true,
-      ttsVoices: typeof item.tts_voices === "number" ? item.tts_voices : 0,
-      rtl: meta?.rtl ?? false,
-    });
-  }
-  return languages.sort(
-    (a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name, "en"),
-  );
+  const unique = languages.filter((language) => {
+    if (!language || typeof language.code !== "string" || language.code === "") return false;
+    if (seen.has(language.code)) return false;
+    seen.add(language.code);
+    return true;
+  });
+  return unique.sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name, "en"));
 }
 
-/** Only the languages the backend supports for one feature. */
-export function languagesWith(languages: Language[], feature: LanguageFeature): Language[] {
-  return languages.filter((language) => language[feature]);
+/** Only the languages the backend can translate a transcript into. */
+export function translationTargets(languages: SttLanguage[]): SttLanguage[] {
+  return languages.filter((language) => language.translate === true);
+}
+
+/** Only the languages the backend can transcribe speech in. */
+export function transcriptionLanguages(languages: SttLanguage[]): SttLanguage[] {
+  return languages.filter((language) => language.stt === true);
 }

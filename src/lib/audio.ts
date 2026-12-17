@@ -17,7 +17,10 @@ export function fileExtension(name: string): string {
 
 export type AudioValidation = { ok: true } | { ok: false; message: string };
 
-export function validateAudioFile(file: { name: string; size: number }): AudioValidation {
+export function validateAudioFile(
+  file: { name: string; size: number },
+  maxUploadMb: number = MAX_UPLOAD_MB,
+): AudioValidation {
   const ext = fileExtension(file.name);
   if (!(ACCEPTED_AUDIO_EXTENSIONS as readonly string[]).includes(ext)) {
     return {
@@ -26,8 +29,8 @@ export function validateAudioFile(file: { name: string; size: number }): AudioVa
     };
   }
   if (file.size === 0) return { ok: false, message: `"${file.name}" is empty.` };
-  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-    return { ok: false, message: `"${file.name}" is larger than ${MAX_UPLOAD_MB} MB.` };
+  if (file.size > maxUploadMb * 1024 * 1024) {
+    return { ok: false, message: `"${file.name}" is larger than ${maxUploadMb} MB.` };
   }
   return { ok: true };
 }
@@ -44,4 +47,13 @@ export function formatClock(seconds: number): string {
   const mins = Math.floor(whole / 60);
   const secs = String(whole % 60).padStart(2, "0");
   return `${mins}:${secs}`;
+}
+
+/** A length of time in plain words: "4.2 s", "1 min 05 s". */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "—";
+  if (seconds < 60) return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = String(Math.round(seconds % 60)).padStart(2, "0");
+  return `${mins} min ${secs} s`;
 }

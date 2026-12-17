@@ -2,10 +2,10 @@ import { getSettings } from "@/lib/settings";
 
 /**
  * Central HTTP client for the FastAPI backend. Every service goes through this file,
- * so the base address, the API key header and error handling live in one place.
+ * so the base address and error handling live in one place.
  */
 
-export const API_PREFIX = "/api/v1";
+export const API_PREFIX = "/api";
 const FALLBACK_BASE_URL = "http://localhost:8000";
 
 /** Address used when Settings holds none: VITE_API_BASE_URL, then localhost:8000. */
@@ -14,7 +14,7 @@ export function getDefaultApiBaseUrl(): string {
   return typeof fromEnv === "string" && fromEnv.trim() !== "" ? fromEnv.trim() : FALLBACK_BASE_URL;
 }
 
-/** The server address in use, without a trailing slash or the /api/v1 prefix. */
+/** The server address in use, without a trailing slash or the /api prefix. */
 export function getApiBaseUrl(): string {
   const configured = getSettings().apiBaseUrl.trim() || getDefaultApiBaseUrl();
   const trimmed = configured.replace(/\/+$/, "");
@@ -34,10 +34,10 @@ export function apiUrl(path: string, query?: Query): string {
   return search ? `${url}?${search}` : url;
 }
 
-/** Makes a link the backend returned (absolute, /api/v1/..., or relative to it) fetchable. */
+/** Makes a link the backend returned (absolute, /api/..., or relative to it) fetchable. */
 export function resolveApiUrl(pathOrUrl: string): string {
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-  if (pathOrUrl.startsWith(API_PREFIX)) return `${getApiBaseUrl()}${pathOrUrl}`;
+  if (pathOrUrl.startsWith(`${API_PREFIX}/`)) return `${getApiBaseUrl()}${pathOrUrl}`;
   return apiUrl(pathOrUrl);
 }
 
@@ -69,7 +69,10 @@ const CODE_MESSAGES: Record<string, string> = {
   NO_SPEECH_DETECTED: "No speech was found in this audio.",
   MODEL_UNAVAILABLE: "The speech model is not available right now. Try again shortly.",
   QUEUE_FULL: "The server is busy. Try again in a moment.",
-  JOB_NOT_FOUND: "This job no longer exists on the server.",
+  INVALID_AUDIO: "This file could not be read as audio.",
+  DEPENDENCY_MISSING: "The server is missing FFmpeg, which it needs to read audio.",
+  NOT_FOUND: "This item no longer exists on the server.",
+  VALIDATION_ERROR: "The server did not accept this request.",
   INTERNAL_ERROR: "The server ran into a problem.",
 };
 
@@ -125,11 +128,6 @@ function toApiError(status: number, body: unknown): ApiError {
   });
 }
 
-function authHeaders(): Record<string, string> {
-  const key = getSettings().apiKey.trim();
-  return key ? { "X-API-Key": key } : {};
-}
-
 export function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
@@ -147,7 +145,7 @@ interface RequestOptions {
 }
 
 async function send(url: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { Accept: "application/json", ...authHeaders() };
+  const headers: Record<string, string> = { Accept: "application/json" };
   const init: RequestInit = { method: options.method ?? "GET", headers };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -165,7 +163,7 @@ async function send(url: string, options: RequestOptions): Promise<Response> {
   return response;
 }
 
-/** JSON request to an API path such as "/languages". Resolves to null for empty responses. */
+/** JSON request to an API path such as "/health". Resolves to null for empty responses. */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(apiUrl(path, options.query), options);
   return parseJson(await response.text()) as T;
@@ -173,7 +171,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 /** Downloads a file from a link the backend returned or an API path. */
 export async function apiBlob(pathOrUrl: string, signal?: AbortSignal): Promise<Blob> {
-  const headers = { Accept: "*/*", ...authHeaders() };
+  const headers = { Accept: "*/*" };
   let response: Response;
   try {
     response = await fetch(resolveApiUrl(pathOrUrl), signal ? { headers, signal } : { headers });
@@ -195,7 +193,6 @@ export function apiUpload<T>(
     const xhr = new XMLHttpRequest();
     xhr.open("POST", apiUrl(path));
     xhr.setRequestHeader("Accept", "application/json");
-    for (const [name, value] of Object.entries(authHeaders())) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) options.onProgress?.(event.loaded / event.total);
     };

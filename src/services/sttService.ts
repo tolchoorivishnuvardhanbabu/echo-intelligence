@@ -1,23 +1,29 @@
-import type { SttJob, SttJobOptions } from "@/types/api";
+import type { TranscribeResponse } from "@/types/api";
 
-import { apiRequest, apiUpload } from "./api";
+import { apiUpload, apiUrl } from "./api";
 
-/** POST /stt/jobs — uploads the audio and queues transcription (and translation, if asked). */
-export function createSttJob(
+/**
+ * POST /stt/transcribe — uploads the audio; the server detects the language, transcribes it
+ * and, when a target language is given, translates the transcript. Answers when all is done.
+ */
+export function transcribeAudio(
   file: File,
-  options: SttJobOptions,
+  options: { targetLanguage?: string | null } = {},
   transport: { onUploadProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
-): Promise<SttJob> {
+): Promise<TranscribeResponse> {
   const form = new FormData();
   form.append("file", file, file.name);
   if (options.targetLanguage) form.append("target_language", options.targetLanguage);
-  return apiUpload<SttJob>("/stt/jobs", form, {
+  return apiUpload<TranscribeResponse>("/stt/transcribe", form, {
     ...(transport.onUploadProgress ? { onProgress: transport.onUploadProgress } : {}),
     signal: transport.signal,
   });
 }
 
-/** GET /stt/jobs/{job_id} — status and progress, plus the result once completed. */
-export function getSttJob(jobId: string, signal?: AbortSignal): Promise<SttJob> {
-  return apiRequest<SttJob>(`/stt/jobs/${encodeURIComponent(jobId)}`, { signal });
+/** GET /stt/transcriptions/{id}/download — link to a saved transcript as a .txt file. */
+export function transcriptDownloadUrl(
+  id: string,
+  variant: "final" | "original" | "translated" = "final",
+): string {
+  return apiUrl(`/stt/transcriptions/${encodeURIComponent(id)}/download`, { variant });
 }

@@ -1,27 +1,22 @@
-import type { TtsJob, TtsJobRequest } from "@/types/api";
+import type { TtsRequest, TtsResponse } from "@/types/api";
 
-import { ApiError, apiBlob, apiRequest } from "./api";
+import { apiBlob, apiRequest, resolveApiUrl } from "./api";
 
-/** POST /tts/jobs — queues speech generation for the text. */
-export function createTtsJob(request: TtsJobRequest, signal?: AbortSignal): Promise<TtsJob> {
-  return apiRequest<TtsJob>("/tts/jobs", { method: "POST", body: request, signal });
+/** POST /tts/generate — generates speech and answers with a link to the audio file. */
+export function generateSpeech(request: TtsRequest, signal?: AbortSignal): Promise<TtsResponse> {
+  return apiRequest<TtsResponse>("/tts/generate", { method: "POST", body: request, signal });
 }
 
-/** GET /tts/jobs/{job_id} — status and progress, plus the audio reference once completed. */
-export function getTtsJob(jobId: string, signal?: AbortSignal): Promise<TtsJob> {
-  return apiRequest<TtsJob>(`/tts/jobs/${encodeURIComponent(jobId)}`, { signal });
+/** Address of generated audio for an <audio> element (GET /tts/audio/{name}, seekable). */
+export function ttsAudioUrl(result: Pick<TtsResponse, "audio_url">): string {
+  return resolveApiUrl(result.audio_url);
 }
 
-/** Downloads the audio a completed job produced (GET /files/{id}/download). */
-export function fetchTtsAudio(job: TtsJob, signal?: AbortSignal): Promise<Blob> {
-  if (job.download_url) return apiBlob(job.download_url, signal);
-  if (job.audio_file_id) {
-    return apiBlob(`/files/${encodeURIComponent(job.audio_file_id)}/download`, signal);
-  }
-  return Promise.reject(
-    new ApiError("The server finished the job but returned no audio file.", {
-      code: "MISSING_AUDIO",
-      status: 200,
-    }),
-  );
+/** Fetches generated audio as a file to save (GET /tts/audio/{name}?download=1). */
+export function fetchTtsAudio(
+  result: Pick<TtsResponse, "audio_url">,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const separator = result.audio_url.includes("?") ? "&" : "?";
+  return apiBlob(`${result.audio_url}${separator}download=1`, signal);
 }
