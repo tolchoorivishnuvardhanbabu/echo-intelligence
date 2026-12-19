@@ -1,0 +1,23 @@
+# Your own server with a domain name: adds Caddy, which obtains and renews HTTPS certificates.
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+# Set WEB_DOMAIN, API_DOMAIN, VITE_API_BASE_URL=https://<API_DOMAIN> and
+# CORS_ORIGINS=https://<WEB_DOMAIN> in .env first, and point both domains at the server.
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+volumes:
+  caddy-data:

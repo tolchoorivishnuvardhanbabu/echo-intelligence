@@ -1,0 +1,40 @@
+# Local run:  docker compose up --build
+# Web app: http://localhost:3000   Speech server: http://localhost:8000/api/health
+services:
+  api:
+    build:
+      context: ./backend
+      args:
+        STT_MODEL: ${STT_MODEL:-small}
+        PRELOAD_MODELS: ${PRELOAD_MODELS:-true}
+        TTS_PRELOAD_LANGUAGES: ${TTS_PRELOAD_LANGUAGES:-en,hi,te,ta,kn,ml}
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      MAX_AUDIO_MINUTES: ${MAX_AUDIO_MINUTES:-30}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      WARMUP_MODELS: "true"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      # History, generated audio and uploads in progress survive a restart.
+      - speech-data:/app/data
+    restart: unless-stopped
+    # Whisper + NLLB-200 + MMS-TTS need about 4 GB at rest; leave headroom for long audio.
+    mem_limit: 8g
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  speech-data:

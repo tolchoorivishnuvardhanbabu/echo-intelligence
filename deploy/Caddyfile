@@ -1,0 +1,16 @@
+{$WEB_DOMAIN} {
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN} {
+	# Matches MAX_UPLOAD_MB=100 plus form overhead.
+	request_body {
+		max_size 105MB
+	}
+	reverse_proxy api:8000 {
+		# Transcribing long audio on a CPU can take minutes.
+		transport http {
+			response_header_timeout 30m
+		}
+	}
+}

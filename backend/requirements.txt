@@ -7,10 +7,12 @@ python-multipart==0.0.34
 numpy==2.5.5
 faster-whisper==1.2.1
 # Translation (NLLB-200 / M2M-100) and speech generation (MMS-TTS)
-torch
-transformers==4.46.1
+torch==2.16.0
+transformers==5.27.1
 sentencepiece==0.2.3
 protobuf
+# Error monitoring (only active when SENTRY_DSN is set)
+sentry-sdk==3.1.0
 # Tests
 pytest==9.2.0
 httpx==0.29.0

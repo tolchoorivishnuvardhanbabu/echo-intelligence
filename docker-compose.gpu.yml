@@ -1,0 +1,21 @@
+# NVIDIA GPU host (needs the NVIDIA Container Toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+# Not tested by the project's automated checks; see docs/DEPLOYMENT.md.
+services:
+  api:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu124
+        STT_MODEL: ${STT_MODEL:-large-v3-turbo}
+    environment:
+      STT_DEVICE: cuda
+      TRANSLATION_DEVICE: cuda
+      TTS_DEVICE: cuda
+    mem_limit: 16g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

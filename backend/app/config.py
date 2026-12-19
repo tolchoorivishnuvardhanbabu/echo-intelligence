@@ -88,6 +88,14 @@ class Settings(BaseSettings):
     max_queued_jobs: int = Field(default=8, ge=0)
     # Load the models at startup instead of on the first request.
     warmup_models: bool = False
+    # POST requests one client address may send per minute; more get 429. 0 turns the limit off.
+    rate_limit_per_minute: int = Field(default=60, ge=0)
+
+    # --- Error monitoring (optional) ---
+    # Sentry project address; empty turns error reporting off.
+    sentry_dsn: str = ""
+    sentry_environment: str = "production"
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
 
     # --- History ---
     history_enabled: bool = True

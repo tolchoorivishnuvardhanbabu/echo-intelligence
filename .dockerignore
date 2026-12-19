@@ -1,0 +1,16 @@
+.git
+node_modules
+.output
+dist
+.tanstack
+.nitro
+.oj-cache
+.wrangler
+backend
+docs
+deploy
+scripts
+.env
+.env.*
+!.env.example
+*.log

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
@@ -91,6 +92,70 @@ class BodySizeLimitMiddleware:
             await self._reject(send)
 
 
+class RateLimitMiddleware:
+    """Per-client limit on POST requests (uploads and speech generation): N per minute, then 429.
+
+    Counts live in this process, which is correct for the single worker the server runs with.
+    Behind a proxy, start uvicorn with --proxy-headers so the client address is the visitor's.
+    """
+
+    WINDOW_SECONDS = 60.0
+
+    def __init__(self, app: ASGIApp, per_minute: int) -> None:
+        self.app = app
+        self.per_minute = per_minute
+        self._hits: dict[str, deque[float]] = {}
+
+    def _retry_after(self, client: str, now: float) -> int | None:
+        """Records the request; returns seconds to wait when the client is over the limit."""
+        if len(self._hits) > 10_000:
+            self._hits = {key: hits for key, hits in self._hits.items() if hits and now - hits[-1] < self.WINDOW_SECONDS}
+        hits = self._hits.setdefault(client, deque())
+        while hits and now - hits[0] >= self.WINDOW_SECONDS:
+            hits.popleft()
+        if len(hits) >= self.per_minute:
+            return max(1, int(self.WINDOW_SECONDS - (now - hits[0])) + 1)
+        hits.append(now)
+        return None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST" or self.per_minute <= 0:
+            await self.app(scope, receive, send)
+            return
+        client = (scope.get("client") or ("unknown", 0))[0]
+        wait = self._retry_after(client, time.monotonic())
+        if wait is None:
+            await self.app(scope, receive, send)
+            return
+        response = JSONResponse(
+            error_payload("RATE_LIMITED", f"Too many requests. Try again in {wait} seconds.",
+                          {"limit_per_minute": self.per_minute, "retry_after_seconds": wait}),
+            status_code=429,
+            headers={"Retry-After": str(wait)},
+        )
+        await send({"type": "http.response.start", "status": 429, "headers": response.raw_headers})
+        await send({"type": "http.response.body", "body": response.body})
+
+
+def init_error_monitoring(settings: Settings) -> bool:
+    """Turns on Sentry error reporting when SENTRY_DSN is set. Returns whether it is on."""
+    if not settings.sentry_dsn:
+        return False
+    try:
+        import sentry_sdk
+    except ImportError:
+        logger.error("SENTRY_DSN is set but sentry-sdk is not installed; errors are only logged")
+        return False
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        environment=settings.sentry_environment,
+        release=settings.app_version,
+        traces_sample_rate=settings.sentry_traces_sample_rate,
+        send_default_pii=False,
+    )
+    return True
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -100,6 +165,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
+    monitoring = init_error_monitoring(settings)
     services = build_services(settings, recognizer=recognizer, translation=translation, synthesizer=synthesizer)
 
     @asynccontextmanager
@@ -110,6 +176,7 @@ def create_app(
                 "device": services.runtime.device, "compute_type": services.runtime.compute_type,
                 "stt_model": services.runtime.stt_model, "translation_engines": services.translation.engine_names,
                 "tts_model": services.synthesizer.model_name, "ffmpeg": services.ffmpeg_available,
+                "error_monitoring": monitoring, "rate_limit_per_minute": settings.rate_limit_per_minute,
             },
         )
         if not services.ffmpeg_available:
@@ -156,6 +223,7 @@ def create_app(
     # Multipart framing adds a little to the file size, so allow 1 MB on top of the limit.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_upload_bytes + 1024 * 1024,
                        max_mb=settings.max_upload_mb)
+    app.add_middleware(RateLimitMiddleware, per_minute=settings.rate_limit_per_minute)
     # Added last, so it is outermost and error responses carry CORS headers too.
     origins = settings.cors_origin_list
     app.add_middleware(
@@ -190,6 +258,10 @@ def create_app(
     @app.exception_handler(Exception)
     async def handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
         logger.exception("unhandled error")
+        if monitoring:
+            import sentry_sdk
+
+            sentry_sdk.capture_exception(exc)
         return JSONResponse(
             error_payload("INTERNAL_ERROR", "The server ran into an unexpected problem."), status_code=500
         )

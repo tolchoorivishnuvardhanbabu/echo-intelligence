@@ -7,8 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from fastapi.testclient import TestClient
+
 from app.container import JobLimiter
+from app.engines.translator import TranslationRouter
 from app.errors import ServerBusyError
+from app.main import create_app
 from tests.conftest import make_audio, needs_ffmpeg
 
 
@@ -219,6 +223,23 @@ def test_expired_audio_is_cleaned_up(client, settings) -> None:  # type: ignore[
     client.post("/api/tts/generate", json={"text": "Again.", "language": "en", "format": "wav"})
     assert not path.exists()
     assert not any(p.name.endswith(".part") for p in settings.tts_output_dir.iterdir())
+
+
+def test_post_requests_over_the_per_minute_limit_are_refused(settings, fakes) -> None:  # type: ignore[no-untyped-def]
+    recognizer, translator, synthesizer = fakes
+    limited = settings.model_copy(update={"rate_limit_per_minute": 2})
+    app = create_app(limited, recognizer=recognizer, translation=TranslationRouter([translator]), synthesizer=synthesizer)
+    body = {"text": "hello", "source_language": "en", "target_language": "en"}
+    with TestClient(app) as test_client:
+        statuses = [test_client.post("/api/translate", json=body).status_code for _ in range(3)]
+        refused = test_client.post("/api/translate", json=body, headers={"Origin": "http://localhost:3000"})
+        # Reading is never limited: the status check and audio playback keep working.
+        assert test_client.get("/api/health").status_code == 200
+    assert statuses[:2] == [statuses[0]] * 2 and statuses[0] != 429
+    assert statuses[2] == 429
+    assert refused.json()["error"]["code"] == "RATE_LIMITED"
+    assert int(refused.headers["retry-after"]) >= 1
+    assert refused.headers["access-control-allow-origin"] == "*"
 
 
 def test_limiter_runs_one_queues_one_and_refuses_the_rest() -> None:

@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useHydrated } from "@tanstack/react-router";
 
 import { useSettings } from "@/lib/settings";
 import { getApiBaseUrl } from "@/services/api";
@@ -17,10 +18,21 @@ export function useApiBase(): string {
   return getApiBaseUrl();
 }
 
+/**
+ * A page that is still being hydrated must render exactly what the server sent, which is the
+ * "no answer yet" state. Another part of the page may already have fetched the same data, so
+ * until hydration ends each read uses a separate, disabled key that never holds data.
+ */
+function useClientRead(key: readonly unknown[]) {
+  const hydrated = useHydrated();
+  return { queryKey: hydrated ? key : [...key, "before-hydration"], enabled: hydrated };
+}
+
 export function useHealth() {
   const base = useApiBase();
+  const read = useClientRead(["health", base]);
   return useQuery({
-    queryKey: ["health", base],
+    ...read,
     queryFn: ({ signal }) => fetchHealth(signal),
     refetchInterval: 15_000,
     retry: false,
@@ -29,8 +41,9 @@ export function useHealth() {
 
 export function useSttLanguages() {
   const base = useApiBase();
+  const read = useClientRead(["stt-languages", base]);
   return useQuery({
-    queryKey: ["stt-languages", base],
+    ...read,
     queryFn: ({ signal }) => fetchSttLanguages(signal),
     staleTime: 60_000,
     retry: false,
@@ -39,8 +52,9 @@ export function useSttLanguages() {
 
 export function useTtsLanguages() {
   const base = useApiBase();
+  const read = useClientRead(["tts-languages", base]);
   return useQuery({
-    queryKey: ["tts-languages", base],
+    ...read,
     queryFn: ({ signal }) => fetchTtsLanguages(signal),
     staleTime: 60_000,
     retry: false,
@@ -49,8 +63,9 @@ export function useTtsLanguages() {
 
 export function useHistory(kind: HistoryKind | undefined, limit: number, offset: number) {
   const base = useApiBase();
+  const read = useClientRead(["history", base, kind ?? "all", limit, offset]);
   return useQuery({
-    queryKey: ["history", base, kind ?? "all", limit, offset],
+    ...read,
     queryFn: ({ signal }) => listHistory({ kind, limit, offset }, signal),
     placeholderData: keepPreviousData,
     retry: false,
