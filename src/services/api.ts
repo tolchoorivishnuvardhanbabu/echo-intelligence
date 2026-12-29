@@ -1,5 +1,3 @@
-import { getSettings } from "@/lib/settings";
-
 /**
  * Central HTTP client for the FastAPI backend. Every service goes through this file,
  * so the base address and error handling live in one place.
@@ -8,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 export const API_PREFIX = "/api";
 const FALLBACK_BASE_URL = "http://localhost:8000";
 
-/** Address used when Settings holds none: VITE_API_BASE_URL, then localhost:8000. */
+/** Deployment-configured address, with localhost:8000 for local development. */
 export function getDefaultApiBaseUrl(): string {
   const fromEnv: unknown = import.meta.env["VITE_API_BASE_URL"];
   return typeof fromEnv === "string" && fromEnv.trim() !== "" ? fromEnv.trim() : FALLBACK_BASE_URL;
@@ -16,7 +14,7 @@ export function getDefaultApiBaseUrl(): string {
 
 /** The server address in use, without a trailing slash or the /api prefix. */
 export function getApiBaseUrl(): string {
-  const configured = getSettings().apiBaseUrl.trim() || getDefaultApiBaseUrl();
+  const configured = getDefaultApiBaseUrl();
   const trimmed = configured.replace(/\/+$/, "");
   return trimmed.endsWith(API_PREFIX) ? trimmed.slice(0, -API_PREFIX.length) : trimmed;
 }

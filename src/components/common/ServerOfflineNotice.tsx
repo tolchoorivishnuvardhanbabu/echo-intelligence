@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -22,15 +21,12 @@ export function ServerOfflineNotice({ className }: { className?: string }) {
             <RefreshCw className={health.isFetching ? "animate-spin" : ""} />
             Try again
           </Button>
-          <Button size="sm" variant="ghost" asChild>
-            <Link to="/settings">Change server address</Link>
-          </Button>
         </>
       }
     >
-      Nothing answers at <span className="font-mono break-all">{base}</span>. Start the server
-      (in the <span className="font-mono">backend</span> folder:{" "}
-      <span className="font-mono">uvicorn app.main:app --port 8000</span>) and try again.
+      The application connects automatically, but the speech server at{" "}
+      <span className="font-mono break-all">{base}</span> is currently unavailable.
+      Try again shortly. If this continues, the application owner needs to check the server connection.
     </Notice>
   );
 }

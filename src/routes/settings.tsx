@@ -1,7 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, Loader2, Monitor, Moon, PlugZap, Sun } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { CheckCircle2, Loader2, Monitor, Moon, RefreshCw, Sun } from "lucide-react";
 import { toast } from "sonner";
 
 import { LanguageSelect } from "@/components/common/LanguageSelect";
@@ -9,24 +7,22 @@ import { Notice } from "@/components/common/Notice";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel, PanelTitle } from "@/components/common/Panel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { translationTargets } from "@/config/languages";
 import { useHealth, useSttLanguages, useTtsLanguages } from "@/hooks/queries";
 import { resetSettings, updateSettings, useSettings } from "@/lib/settings";
 import { setTheme, useThemeChoice, type ThemeChoice } from "@/lib/theme";
-import { errorMessage, getApiBaseUrl, getDefaultApiBaseUrl } from "@/services/api";
-import { fetchHealth } from "@/services/healthService";
+import { errorMessage } from "@/services/api";
 import type { AudioFormat, SpeechSpeed } from "@/types/api";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Settings — Speech Intelligence" },
-      { name: "description", content: "Choose the speech server address, the theme and your default languages." },
+      { name: "description", content: "Check the automatic speech server connection, choose your theme and default languages." },
       { property: "og:title", content: "Settings — Speech Intelligence" },
-      { property: "og:description", content: "Choose the speech server address, the theme and your default languages." },
+      { property: "og:description", content: "Check the automatic speech server connection, choose your theme and default languages." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -46,39 +42,6 @@ function SettingsPage() {
   const health = useHealth();
   const stt = useSttLanguages();
   const tts = useTtsLanguages();
-  const queryClient = useQueryClient();
-
-  const [address, setAddress] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [testError, setTestError] = useState<string | null>(null);
-  useEffect(() => setAddress(settings.apiBaseUrl), [settings.apiBaseUrl]);
-
-  async function saveAddress(event: FormEvent) {
-    event.preventDefault();
-    const value = address.trim();
-    if (value !== "" && !/^https?:\/\/.+/i.test(value)) {
-      setTestError("Enter a full address that starts with http:// or https://.");
-      return;
-    }
-    updateSettings({ apiBaseUrl: value });
-    setTesting(true);
-    setTestError(null);
-    try {
-      const base = getApiBaseUrl();
-      const result = await queryClient.fetchQuery({
-        queryKey: ["health", base],
-        queryFn: ({ signal }) => fetchHealth(signal),
-        staleTime: 0,
-        retry: false,
-      });
-      toast.success(`Connected to the server (version ${result.version})`);
-    } catch (error) {
-      setTestError(errorMessage(error));
-    } finally {
-      setTesting(false);
-    }
-  }
-
   const targets = translationTargets(stt.data?.languages ?? []);
   const speechLanguages = tts.data?.languages ?? [];
 
@@ -91,35 +54,22 @@ function SettingsPage() {
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel className="lg:col-span-2">
-          <PanelTitle hint="The address where your FastAPI speech server is running.">
+          <PanelTitle hint="The application connects automatically. No server setup is needed here.">
             Speech server
           </PanelTitle>
-          <form onSubmit={(event) => void saveAddress(event)} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1 space-y-2">
-              <Label htmlFor="server-address">Server address</Label>
-              <Input
-                id="server-address"
-                type="url"
-                inputMode="url"
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                placeholder={getDefaultApiBaseUrl()}
-                className="h-11 rounded-xl font-mono text-sm"
-              />
-            </div>
-            <Button type="submit" size="lg" className="rounded-xl" disabled={testing}>
-              {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
-              Save and test
-            </Button>
-          </form>
-          <p className="text-muted-foreground mt-2 text-xs">
-            Leave it empty to use {getDefaultApiBaseUrl()}.
-          </p>
-          <div className="mt-4">
-            {testError ? (
-              <Notice tone="error" title="The connection failed">
-                {testError}
-              </Notice>
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl"
+            disabled={health.isFetching}
+            onClick={() => void health.refetch()}
+          >
+            {health.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            Check connection
+          </Button>
+          <div className="mt-4" aria-live="polite">
+            {health.isPending ? (
+              <p className="text-muted-foreground text-sm">Connecting automatically…</p>
             ) : health.data ? (
               <p className="text-success flex items-center gap-2 text-sm font-medium">
                 <CheckCircle2 className="size-4" />
@@ -227,7 +177,6 @@ function SettingsPage() {
             className="mt-6"
             onClick={() => {
               resetSettings();
-              setTestError(null);
               toast.success("Settings were reset");
             }}
           >

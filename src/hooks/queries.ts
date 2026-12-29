@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
 
-import { useSettings } from "@/lib/settings";
 import { getApiBaseUrl } from "@/services/api";
 import { fetchHealth } from "@/services/healthService";
 import { listHistory } from "@/services/historyService";
@@ -9,12 +8,10 @@ import { fetchSttLanguages, fetchTtsLanguages } from "@/services/languageService
 import type { HistoryKind } from "@/types/api";
 
 /**
- * The speech server runs on the user's machine and its address lives in browser settings,
- * so these reads happen in the browser (not in route loaders). The address is part of every
- * key: changing it in Settings refetches everything.
+ * Reads start automatically after hydration in the browser. Every service and query key
+ * uses the same deployment-configured speech server address.
  */
 export function useApiBase(): string {
-  useSettings();
   return getApiBaseUrl();
 }
 

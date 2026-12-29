@@ -3,8 +3,6 @@ import { useSyncExternalStore } from "react";
 import type { AudioFormat, SpeechSpeed } from "@/types/api";
 
 export interface Settings {
-  /** Address of the FastAPI server; empty uses VITE_API_BASE_URL or http://localhost:8000. */
-  apiBaseUrl: string;
   /** Preselected output language on Speech-to-Text; empty keeps the original language. */
   defaultTargetLanguage: string;
   /** Preselected language on Text-to-Speech. */
@@ -14,7 +12,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  apiBaseUrl: "",
   defaultTargetLanguage: "",
   defaultTtsLanguage: "",
   ttsFormat: "mp3",
@@ -34,7 +31,6 @@ function read(): Settings {
     const text = (value: unknown, fallback: string) =>
       typeof value === "string" ? value : fallback;
     return {
-      apiBaseUrl: text(parsed.apiBaseUrl, ""),
       defaultTargetLanguage: text(parsed.defaultTargetLanguage, ""),
       defaultTtsLanguage: text(parsed.defaultTtsLanguage, ""),
       ttsFormat: parsed.ttsFormat === "wav" ? "wav" : "mp3",
