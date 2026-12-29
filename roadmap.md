@@ -9,9 +9,9 @@
 - [x] Deployment files: `backend/Dockerfile`, root `Dockerfile` (web, node-server build verified), `docker-compose*.yml`, `.env.example` files, `deploy/`, `scripts/deploy_hf_space.py`, `backend/scripts/download_models.py`, request limit + optional Sentry in the server
 - [ ] Deployment NOT done: Docker images never built (no Docker in the sandbox); backend not deployed anywhere (needs the user's Hugging Face account; Docker Spaces need a paid PRO plan); web app not published; after the backend has an address, set VITE_API_BASE_URL and CORS_ORIGINS
 - [ ] Docs not written yet: root README, docs/DEPLOYMENT.md, docs/ENVIRONMENT.md, docs/API.md, docs/TROUBLESHOOTING.md, backend/README.md, AGENTS.md rules
-- [ ] Browser check: both main screens load against the real server; the hydration fix in src/hooks/queries.ts needs one re-check; upload/transcribe/generate/play/download flows not yet clicked through
+- [x] Browser check against the supplied public speech server: automatic connection, real TTS generation, play/pause, MP3 download, upload, automatic language detection, STT, Hindi translation, text download and History loading passed; no browser runtime errors.
 - [ ] Final audit: requirement traceability matrix with real test results, fix missing requirements
 - [ ] Final deliverables: project report, architecture diagram, model descriptions, evaluation methodology, testing results, demo script, viva Q&A
 - [ ] Frontend tests for language filtering and accepted audio formats
 
-- [ ] Single-link update: configure supplied public server, reject missing configuration, verify automatic browser connections and live speech workflows.
+- [x] Single-link update: supplied public server configured in VITE_API_BASE_URL; missing configuration rejects requests with a clear error; desktop/mobile connection checks, live speech workflows and 15 regression tests passed. Republish the frontend to make this update available to published-site visitors.
