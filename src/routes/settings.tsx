@@ -13,7 +13,7 @@ import { translationTargets } from "@/config/languages";
 import { useHealth, useSttLanguages, useTtsLanguages } from "@/hooks/queries";
 import { resetSettings, updateSettings, useSettings } from "@/lib/settings";
 import { setTheme, useThemeChoice, type ThemeChoice } from "@/lib/theme";
-import { errorMessage } from "@/services/api";
+import { ApiError, errorMessage } from "@/services/api";
 import type { AudioFormat, SpeechSpeed } from "@/types/api";
 
 export const Route = createFileRoute("/settings")({
@@ -76,7 +76,7 @@ function SettingsPage() {
                 Connected · version {health.data.version} · running on {health.data.device.toUpperCase()}
               </p>
             ) : health.isError ? (
-              <Notice tone="error" title="The server is not answering">
+              <Notice tone="error" title={health.error instanceof ApiError && health.error.code === "API_CONFIGURATION_ERROR" ? "Speech server configuration is missing or invalid" : "The server is not answering"}>
                 {errorMessage(health.error)}
               </Notice>
             ) : null}

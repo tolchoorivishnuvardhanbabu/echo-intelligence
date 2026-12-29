@@ -6,7 +6,7 @@ The frontend connects automatically after opening. Visitors never enter an API U
 
 The application owner sets `VITE_API_BASE_URL` to the reachable FastAPI server origin **before building/deploying the frontend** (for example, `https://your-api-domain`). Rebuild and republish after changing it. The central client appends `/api`; an existing `/api` suffix is normalized. All speech, translation, language, history and download endpoints remain unchanged.
 
-For local development, copy `.env.example` to `.env` and keep `VITE_API_BASE_URL=http://localhost:8000`. If unset, the frontend falls back to that local address; this is not a public backend deployment. For public use, supply an HTTPS backend address and allow the frontend origin in the existing backend `CORS_ORIGINS` configuration. No public backend URL is supplied by this repository.
+The current `.env` supplies `VITE_API_BASE_URL=https://atom-satisfaction-import-newspaper.trycloudflare.com`. This is a temporary tunnel: the owner must keep it running, and update the environment and republish if its address changes. Missing or invalid configuration produces a clear configuration error instead of contacting localhost or asking visitors for a URL. For local Docker development, explicitly use `VITE_API_BASE_URL=http://localhost:8000` from `.env.example`. Keep allowed frontend origins in the backend's existing `CORS_ORIGINS`; no duplicate CORS layer is added.
 
 
 Act as a Senior Frontend Engineer and UI/UX Designer.

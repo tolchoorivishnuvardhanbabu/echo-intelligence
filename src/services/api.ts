@@ -4,12 +4,11 @@
  */
 
 export const API_PREFIX = "/api";
-const FALLBACK_BASE_URL = "http://localhost:8000";
 
-/** Deployment-configured address, with localhost:8000 for local development. */
+/** Deployment-configured address; never read a visitor-saved URL or guess a server. */
 export function getDefaultApiBaseUrl(): string {
   const fromEnv: unknown = import.meta.env["VITE_API_BASE_URL"];
-  return typeof fromEnv === "string" && fromEnv.trim() !== "" ? fromEnv.trim() : FALLBACK_BASE_URL;
+  return typeof fromEnv === "string" && fromEnv.trim() !== "" ? fromEnv.trim() : "";
 }
 
 /** The server address in use, without a trailing slash or the /api prefix. */
@@ -19,10 +18,24 @@ export function getApiBaseUrl(): string {
   return trimmed.endsWith(API_PREFIX) ? trimmed.slice(0, -API_PREFIX.length) : trimmed;
 }
 
+function requireApiBaseUrl(): string {
+  const base = getApiBaseUrl();
+  try {
+    const url = new URL(base);
+    if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password && !url.search && !url.hash) return base;
+  } catch {
+    // Missing or malformed deployment configuration must never become a relative request.
+  }
+  throw new ApiError(
+    "The speech server connection is not configured. The application owner must set VITE_API_BASE_URL to a valid server address and republish. Visitors do not need to enter a URL.",
+    { code: "API_CONFIGURATION_ERROR", status: 0 },
+  );
+}
+
 type Query = Record<string, string | number | undefined | null>;
 
 export function apiUrl(path: string, query?: Query): string {
-  const url = `${getApiBaseUrl()}${API_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
+  const url = `${requireApiBaseUrl()}${API_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
   if (!query) return url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -34,8 +47,9 @@ export function apiUrl(path: string, query?: Query): string {
 
 /** Makes a link the backend returned (absolute, /api/..., or relative to it) fetchable. */
 export function resolveApiUrl(pathOrUrl: string): string {
+  const base = requireApiBaseUrl();
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-  if (pathOrUrl.startsWith(`${API_PREFIX}/`)) return `${getApiBaseUrl()}${pathOrUrl}`;
+  if (pathOrUrl.startsWith(`${API_PREFIX}/`)) return `${base}${pathOrUrl}`;
   return apiUrl(pathOrUrl);
 }
 
@@ -170,9 +184,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 /** Downloads a file from a link the backend returned or an API path. */
 export async function apiBlob(pathOrUrl: string, signal?: AbortSignal): Promise<Blob> {
   const headers = { Accept: "*/*" };
+  const url = resolveApiUrl(pathOrUrl);
   let response: Response;
   try {
-    response = await fetch(resolveApiUrl(pathOrUrl), signal ? { headers, signal } : { headers });
+    response = await fetch(url, signal ? { headers, signal } : { headers });
   } catch (error) {
     if (isAbortError(error)) throw error;
     throw networkError();

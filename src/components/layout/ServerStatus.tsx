@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { useHealth } from "@/hooks/queries";
+import { ApiError } from "@/services/api";
 import { cn } from "@/lib/utils";
 
 /** Live state of the speech server, from GET /health. */
@@ -9,7 +10,7 @@ export function ServerStatus({ className }: { className?: string }) {
   const state = health.isPending
     ? { label: "Checking server", dot: "bg-muted-foreground animate-pulse" }
     : health.isError
-      ? { label: "Server offline", dot: "bg-destructive" }
+      ? { label: health.error instanceof ApiError && health.error.code === "API_CONFIGURATION_ERROR" ? "Server not configured" : "Server offline", dot: "bg-destructive" }
       : health.data.ready
         ? { label: "Server online", dot: "bg-success" }
         : { label: "Server needs FFmpeg", dot: "bg-warning" };

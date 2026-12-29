@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useApiBase, useHealth } from "@/hooks/queries";
+import { ApiError, errorMessage } from "@/services/api";
 
 import { Notice } from "./Notice";
 
@@ -10,10 +11,11 @@ export function ServerOfflineNotice({ className }: { className?: string }) {
   const health = useHealth();
   const base = useApiBase();
   if (!health.isError) return null;
+  const configurationError = health.error instanceof ApiError && health.error.code === "API_CONFIGURATION_ERROR";
   return (
     <Notice
       tone="error"
-      title="The speech server can't be reached"
+      title={configurationError ? "Speech server configuration is missing or invalid" : "The speech server can't be reached"}
       {...(className ? { className } : {})}
       action={
         <>
@@ -24,9 +26,13 @@ export function ServerOfflineNotice({ className }: { className?: string }) {
         </>
       }
     >
-      The application connects automatically, but the speech server at{" "}
-      <span className="font-mono break-all">{base}</span> is currently unavailable.
-      Try again shortly. If this continues, the application owner needs to check the server connection.
+      {configurationError ? errorMessage(health.error) : (
+        <>
+          The application connects automatically, but the speech server at{" "}
+          <span className="font-mono break-all">{base}</span> is currently unavailable.
+          Try again shortly. If this continues, the application owner needs to check the server connection.
+        </>
+      )}
     </Notice>
   );
 }

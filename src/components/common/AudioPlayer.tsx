@@ -31,7 +31,10 @@ export function AudioPlayer({
   function toggle() {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audio.paused) void audio.play().catch(() => setFailed(true));
+    if (audio.paused) void audio.play().catch((error: unknown) => {
+      // Pausing while play() is starting rejects it with AbortError, not a broken file.
+      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
+    });
     else audio.pause();
   }
 

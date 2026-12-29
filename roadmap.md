@@ -13,3 +13,5 @@
 - [ ] Final audit: requirement traceability matrix with real test results, fix missing requirements
 - [ ] Final deliverables: project report, architecture diagram, model descriptions, evaluation methodology, testing results, demo script, viva Q&A
 - [ ] Frontend tests for language filtering and accepted audio formats
+
+- [ ] Single-link update: configure supplied public server, reject missing configuration, verify automatic browser connections and live speech workflows.

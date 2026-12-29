@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiUrl, getApiBaseUrl, resolveApiUrl } from "@/services/api";
+import { apiBlob, apiUpload, apiUrl, getApiBaseUrl, resolveApiUrl } from "@/services/api";
 import { fetchHealth } from "@/services/healthService";
 import { listHistory } from "@/services/historyService";
 import { fetchSttLanguages, fetchTtsLanguages } from "@/services/languageService";
@@ -34,9 +34,22 @@ describe("Automatic API configuration", () => {
     expect(apiUrl("/translate")).toBe("https://speech.example.org/api/translate");
   });
 
-  it("retains the local development fallback", () => {
-    vi.stubEnv("VITE_API_BASE_URL", "");
-    expect(getApiBaseUrl()).toBe("http://localhost:8000");
+  it.each([undefined, "", "   ", "not-a-url", "ftp://speech.example.org"])("rejects missing or invalid configuration (%s) without sending requests", async (value) => {
+    vi.stubEnv("VITE_API_BASE_URL", value);
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(() => apiUrl("/health")).toThrow("VITE_API_BASE_URL");
+    await expect(fetchHealth()).rejects.toMatchObject({ code: "API_CONFIGURATION_ERROR" });
+    await expect(apiBlob("/api/tts/audio/test.wav")).rejects.toMatchObject({ code: "API_CONFIGURATION_ERROR" });
+    await expect(apiUpload("/stt/transcribe", new FormData())).rejects.toMatchObject({ code: "API_CONFIGURATION_ERROR" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the supplied public backend for every endpoint", () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://atom-satisfaction-import-newspaper.trycloudflare.com");
+    for (const path of ["/health", "/stt/transcribe", "/translate", "/tts/generate", "/history"]) {
+      expect(apiUrl(path)).toBe(`https://atom-satisfaction-import-newspaper.trycloudflare.com/api${path}`);
+    }
   });
 
   it("keeps audio and transcript download addresses on the configured server", () => {
